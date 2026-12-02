@@ -1,0 +1,73 @@
+{
+  "enabled": {
+    "description": "启用智能省流与群聊引用锚定插件",
+    "type": "bool",
+    "default": true
+  },
+  "aux_provider_source_id": {
+    "description": "辅助轻量模型 API 来源 ID",
+    "type": "string",
+    "default": "qwen",
+    "hint": "读取 AstrBot cmd_config.json 中 provider_sources 对应 ID 的 api_base、key 与 proxy（推荐 qwen / deepseek 等低成本高速模型源）。"
+  },
+  "aux_model": {
+    "description": "辅助轻量模型名称",
+    "type": "string",
+    "default": "qwen3.7-flash",
+    "hint": "用于群聊消息引用锚定与可选滚动摘要的轻量模型，Qwen 系列将自动关闭深度思考以实现 ~0.4s 极速响应。"
+  },
+  "enable_b64_strip": {
+    "description": "启用历史图片 Base64 自动剥离（强烈推荐）",
+    "type": "bool",
+    "default": true,
+    "hint": "发送主模型请求前，自动把早于最近 N 条消息的巨型内联 Base64 图片替换为轻量占位符，显著节省输入 Token。"
+  },
+  "keep_recent_image_messages": {
+    "description": "保留原图 Base64 的最近消息条数",
+    "type": "int",
+    "default": 4,
+    "hint": "上下文末尾这 N 条消息内的图片保持原样，更早的历史图片将被剥离。"
+  },
+  "enable_rolling_summary": {
+    "description": "启用小模型滚动摘要旧上下文（兼容模式）",
+    "type": "bool",
+    "default": false,
+    "hint": "若已在 AstrBot 原生设置中配置 agent_runner.compression（推荐），保持关闭即可避免重复压缩；若希望由本插件独立接管超长历史压缩，可开启此项。"
+  },
+  "summary_trigger_turns": {
+    "description": "触发滚动摘要的用户轮数阈值",
+    "type": "int",
+    "default": 18,
+    "hint": "仅在开启滚动摘要时生效：上下文超过该轮数时，将更早轮次交由辅助模型压缩并缓存。"
+  },
+  "summary_keep_recent_turns": {
+    "description": "滚动摘要后原文保留的最近轮数",
+    "type": "int",
+    "default": 8,
+    "hint": "摘要旧历史后，保留最近多少轮完整原文以保持自然对话衔接。"
+  },
+  "enable_quote_anchor": {
+    "description": "启用群聊智能引用锚定（QQ 引用回复）",
+    "type": "bool",
+    "default": true,
+    "hint": "群聊发送回复前自动锚定目标消息并附加 Reply 组件：明确 @ 且为最新消息 0 延迟直引，多人穿插或自主插话由辅助小模型 0.4s 精准挑选。"
+  },
+  "anchor_buffer_size": {
+    "description": "群消息环形缓存条数",
+    "type": "int",
+    "default": 15,
+    "hint": "每个群在内存中最多保留多少条近期消息供引用锚定参考。"
+  },
+  "anchor_max_age_seconds": {
+    "description": "引用锚定有效回溯时长（秒）",
+    "type": "int",
+    "default": 900,
+    "hint": "只在该时长内的群消息中寻找引用目标，默认 900 秒（15 分钟）。"
+  },
+  "anchor_timeout_seconds": {
+    "description": "辅助模型锚定超时（秒）",
+    "type": "int",
+    "default": 8,
+    "hint": "超时后自动回退引用触发消息，绝不阻塞机器人回复。"
+  }
+}
