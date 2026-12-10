@@ -1,7 +1,7 @@
 name: astrbot_plugin_smart_context_saver
 display_name: 智能省流与群聊引用锚定 (Smart Context Saver)
-desc: 双模型协同省流插件：自动剥离历史巨型图片 Base64、可选轻量小模型滚动摘要旧上下文（保护旗舰主模型额度）、群聊回复前由轻量小模型智能锚定目标消息并在 QQ 端自动引用回复，附带 /省流统计 与 /瘦身历史 指令。
-version: 1.0.0
+desc: 3C 前缀缓存友好型双模型省流插件：冷压缩事务落库+自动备份、冷态 Base64 历史图永久瘦身、旧工具结果折叠防爆窗、前缀缓存指纹诊断、群聊小模型智能引用锚定，附带 /省流统计 /缓存诊断 /冷压缩 /瘦身历史 指令。
+version: 2.0.0
 author: Xiyuuu2333
 repo: https://github.com/Xiyuuu2333/astrbot_plugin_smart_context_saver
 support_platforms:
