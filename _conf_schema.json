@@ -14,13 +14,49 @@
     "description": "辅助轻量模型名称",
     "type": "string",
     "default": "qwen3.7-flash",
-    "hint": "用于群聊消息引用锚定与可选滚动摘要的轻量模型，Qwen 系列将自动关闭深度思考以实现 ~0.4s 极速响应。"
+    "hint": "用于冷压缩摘要与群聊消息引用锚定的轻量模型，Qwen 系列将自动关闭深度思考以实现极速低成本响应。"
   },
-  "enable_b64_strip": {
-    "description": "启用历史图片 Base64 自动剥离（强烈推荐）",
+  "enable_cold_compress": {
+    "description": "启用冷压缩持久化落库（3C 前缀缓存友好，强烈推荐）",
     "type": "bool",
     "default": true,
-    "hint": "发送主模型请求前，自动把早于最近 N 条消息的巨型内联 Base64 图片替换为轻量占位符，显著节省输入 Token。"
+    "hint": "热聊期绝不改写前缀以吃满 75%~90% Prompt Cache 折扣；仅在会话空闲超过阈值且旧历史超限时，用辅助小模型一次性压缩并事务写入数据库（自动备份最近 5 份）。"
+  },
+  "cold_idle_seconds": {
+    "description": "冷态空闲门槛（秒）",
+    "type": "int",
+    "default": 600,
+    "hint": "会话距离上一条消息超过该秒数（默认 600 秒 = 10 分钟，此时服务端前缀缓存已自然过期）才触发冷压缩与冷态清理。"
+  },
+  "cold_min_tokens": {
+    "description": "触发冷压缩的旧历史最小估算 Token 数",
+    "type": "int",
+    "default": 8000,
+    "hint": "待压缩的旧历史（不含保留的最近几轮）估算 Token 达到该阈值时才调用辅助模型压缩。"
+  },
+  "cold_keep_recent_turns": {
+    "description": "冷压缩后原文保留的最近轮数",
+    "type": "int",
+    "default": 3,
+    "hint": "压缩更早历史后，保留最近多少轮完整原文以维持自然上下文衔接。"
+  },
+  "cold_min_reduction_ratio": {
+    "description": "冷压缩最小有效缩减比例（0.1~0.8）",
+    "type": "float",
+    "default": 0.3,
+    "hint": "只有压缩后估算 Token 缩减比例达到该阈值（默认 30%）才落库生效，防止无效压缩。"
+  },
+  "enable_b64_strip": {
+    "description": "启用历史图片 Base64 剥离",
+    "type": "bool",
+    "default": true,
+    "hint": "将早于最近 N 条消息的巨型内联 Base64 图片替换为轻量占位符，显著节省输入 Token。"
+  },
+  "b64_strip_cold_only": {
+    "description": "历史图片 Base64 仅在冷态剥离并落库（保护热聊前缀缓存）",
+    "type": "bool",
+    "default": true,
+    "hint": "开启后热聊期间不修改旧消息字节，避免击穿前缀缓存；会话进入冷态后自动永久剥离并写回数据库。"
   },
   "keep_recent_image_messages": {
     "description": "保留原图 Base64 的最近消息条数",
@@ -28,29 +64,53 @@
     "default": 4,
     "hint": "上下文末尾这 N 条消息内的图片保持原样，更早的历史图片将被剥离。"
   },
-  "enable_rolling_summary": {
-    "description": "启用小模型滚动摘要旧上下文（兼容模式）",
+  "enable_tool_fold": {
+    "description": "启用旧工具返回结果折叠（防单轮暴涨）",
     "type": "bool",
-    "default": false,
-    "hint": "若已在 AstrBot 原生设置中配置 agent_runner.compression（推荐），保持关闭即可避免重复压缩；若希望由本插件独立接管超长历史压缩，可开启此项。"
+    "default": true,
+    "hint": "冷态或上下文超过紧急阈值时，自动将较早轮次中超长的 role=tool 输出折叠为简短预览，几乎零信息损失。"
   },
-  "summary_trigger_turns": {
-    "description": "触发滚动摘要的用户轮数阈值",
+  "tool_fold_min_chars": {
+    "description": "触发工具结果折叠的最小字符数",
     "type": "int",
-    "default": 18,
-    "hint": "仅在开启滚动摘要时生效：上下文超过该轮数时，将更早轮次交由辅助模型压缩并缓存。"
+    "default": 1200,
+    "hint": "单条历史 tool 返回超过该字符数才会被折叠。"
   },
-  "summary_keep_recent_turns": {
-    "description": "滚动摘要后原文保留的最近轮数",
+  "tool_fold_keep_recent_turns": {
+    "description": "保留完整工具结果的最近轮数",
     "type": "int",
-    "default": 8,
-    "hint": "摘要旧历史后，保留最近多少轮完整原文以保持自然对话衔接。"
+    "default": 2,
+    "hint": "最近 N 轮内的工具返回保持完整，更早轮次的超大工具结果将被折叠。"
+  },
+  "tool_fold_emergency_tokens": {
+    "description": "热聊期紧急折叠工具结果的 Token 阈值",
+    "type": "int",
+    "default": 60000,
+    "hint": "即使处于热聊期，若当前上下文估算超过该 Token 数，也立即折叠旧工具结果以防爆窗。"
+  },
+  "enable_cache_fingerprint": {
+    "description": "启用 3C 前缀缓存指纹诊断",
+    "type": "bool",
+    "default": true,
+    "hint": "对每次请求的 system_prompt、工具定义与历史前缀计算轻量 SHA1，统计热聊缓存命中率并定位破坏缓存的来源。"
+  },
+  "enable_group_speaker_tag": {
+    "description": "群聊消息自动附加极简 QQ 号发言人标签",
+    "type": "bool",
+    "default": true,
+    "hint": "在群聊当前轮消息前注入 [当前发言人：{QQ号}]（不带昵称防超长/注入，且不破坏前缀缓存）。"
+  },
+  "owner_qq_id": {
+    "description": "主人/亲哥哥的 QQ 号（用于群聊区分身份）",
+    "type": "string",
+    "default": "",
+    "hint": "填写后会在群聊 system_prompt 末尾追加静态缓存规则，明确仅该 QQ 号为哥哥，防止把群友叫成哥。"
   },
   "enable_quote_anchor": {
     "description": "启用群聊智能引用锚定（QQ 引用回复）",
     "type": "bool",
     "default": true,
-    "hint": "群聊发送回复前自动锚定目标消息并附加 Reply 组件：明确 @ 且为最新消息 0 延迟直引，多人穿插或自主插话由辅助小模型 0.4s 精准挑选。"
+    "hint": "群聊发送回复前自动锚定目标消息并附加 Reply 组件：明确 @ 且为最新消息 0 延迟直引，多人穿插或自主插话由辅助小模型极速精准挑选。"
   },
   "anchor_buffer_size": {
     "description": "群消息环形缓存条数",
